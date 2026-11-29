@@ -1,4 +1,4 @@
-name: Build VoltKB (a partir do .zip)
+name: Build VoltWE (a partir do .zip)
 
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
       - name: Criar build.gradle (sem pom.xml)
         run: |
           cd "$ROOT"
-          echo "rootProject.name = 'VoltKB'" > settings.gradle
+          echo "rootProject.name = 'VWE'" > settings.gradle
           cat > build.gradle <<'GRADLE'
           plugins { id 'java' }
           version = '1.0.0'
@@ -55,7 +55,7 @@ jobs:
               filesMatching('plugin.yml') { expand(version: project.version) }
           }
           jar {
-              archiveBaseName = 'VoltKB'
+              archiveBaseName = 'VWE'
               archiveVersion = ''
           }
           GRADLE
@@ -67,6 +67,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VoltKB
-          path: ${{ env.ROOT }}/build/libs/VoltKB.jar
+          name: VWE
+          path: ${{ env.ROOT }}/build/libs/VWE.jar
           if-no-files-found: error
