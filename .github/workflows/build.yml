@@ -7,6 +7,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Preparar projeto
+        run: |
+          if [ ! -f build.gradle.kts ]; then
+            unzip -oq VoltBox-projeto.zip
+            echo "DIR=VoltBox" >> "$GITHUB_ENV"
+          else
+            echo "DIR=." >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -14,8 +22,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
-      - run: gradle build --no-daemon
+      - name: Compilar
+        working-directory: ${{ env.DIR }}
+        run: gradle build --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: VoltBox
-          path: build/libs/*.jar
+          path: ${{ env.DIR }}/build/libs/*.jar
