@@ -1,4 +1,4 @@
-name: Build
+name: Build ProtectArea (a partir do .zip)
 
 on:
   push:
@@ -19,11 +19,54 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Build
-        run: gradle build --no-daemon
+      - name: Extrair o .zip
+        run: |
+          ZIP=$(ls *.zip | head -n 1)
+          echo "Usando: $ZIP"
+          mkdir -p work
+          unzip -q -o "$ZIP" -d work
+          # se o zip tiver uma pasta dentro, entra nela
+          SRC=$(find work -type d -path '*/src/main/java' | head -n 1)
+          ROOT=$(dirname "$(dirname "$(dirname "$SRC")")")
+          echo "ROOT=$ROOT" >> "$GITHUB_ENV"
+          rm -f "$ROOT/pom.xml"
+
+      - name: Criar build.gradle (sem pom.xml)
+        run: |
+          cd "$ROOT"
+          echo "rootProject.name = 'ProtectArea'" > settings.gradle
+          cat > build.gradle <<'GRADLE'
+          plugins { id 'java' }
+          version = '1.0.0'
+          repositories {
+              mavenCentral()
+              maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+          }
+          dependencies {
+              compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
+          }
+          java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+          tasks.withType(JavaCompile).configureEach {
+              options.encoding = 'UTF-8'
+              options.release = 21
+          }
+          processResources {
+              inputs.property 'version', project.version
+              filesMatching('plugin.yml') { expand(version: project.version) }
+          }
+          jar {
+              archiveBaseName = 'ProtectArea'
+              archiveVersion = ''
+          }
+          GRADLE
+          sed -i 's/^          //' build.gradle
+          sed -i 's/^version: .*/version: ${version}/' src/main/resources/plugin.yml
+
+      - name: Compilar
+        run: cd "$ROOT" && gradle build --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: ProtectArea
-          path: build/libs/ProtectArea.jar
+          path: ${{ env.ROOT }}/build/libs/ProtectArea.jar
           if-no-files-found: error
