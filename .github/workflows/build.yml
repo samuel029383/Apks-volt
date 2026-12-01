@@ -1,5 +1,5 @@
 
-name: Build VoltEventos
+name: Build VoltEventos JAR
 
 on:
   workflow_dispatch:
@@ -25,42 +25,76 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Instalar Maven
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y maven
+
       - name: Extrair ZIP
         run: |
           ZIP=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
 
           if [ -z "$ZIP" ]; then
-            echo "Nenhum ZIP encontrado!"
+            echo "ERRO: Nenhum ZIP encontrado!"
             exit 1
           fi
 
           mkdir -p extracted
           unzip -o "$ZIP" -d extracted
 
-      - name: Baixar Paper API 1.21.11
+      - name: Criar configuração temporária
         run: |
-          mkdir -p libs
+          cat > pom.xml <<'EOF'
+          <project xmlns="http://maven.apache.org/POM/4.0.0"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>br.voltnetwork</groupId>
+            <artifactId>volteventos-build</artifactId>
+            <version>1.0.0</version>
 
-          curl -fL \
-            "https://repo.aikar.co/nexus/content/groups/aikar/io/papermc/paper/paper-api/1.21.11-R0.1-SNAPSHOT/paper-api-1.21.11-R0.1-20251209.165129-1.jar" \
-            -o libs/paper-api.jar
+            <repositories>
+              <repository>
+                <id>papermc</id>
+                <url>https://repo.papermc.io/repository/maven-public/</url>
+              </repository>
+            </repositories>
 
-      - name: Compilar Java
+            <dependencies>
+              <dependency>
+                <groupId>io.papermc.paper</groupId>
+                <artifactId>paper-api</artifactId>
+                <version>1.21.11-R0.1-SNAPSHOT</version>
+                <scope>provided</scope>
+              </dependency>
+            </dependencies>
+          </project>
+          EOF
+
+      - name: Baixar dependências
+        run: |
+          mvn -B dependency:build-classpath \
+            -Dmdep.outputFile=classpath.txt \
+            -DincludeScope=compile
+
+      - name: Compilar plugin
         run: |
           mkdir -p build/classes
 
           find extracted -type f -name "*.java" > sources.txt
 
           if [ ! -s sources.txt ]; then
-            echo "Nenhum arquivo Java encontrado!"
+            echo "ERRO: Nenhum arquivo Java encontrado!"
             exit 1
           fi
+
+          CP=$(cat classpath.txt)
 
           javac \
             -encoding UTF-8 \
             -source 21 \
             -target 21 \
-            -cp "libs/paper-api.jar" \
+            -cp "$CP" \
             -d build/classes \
             @sources.txt
 
@@ -69,7 +103,7 @@ jobs:
           PLUGIN=$(find extracted -type f -name "plugin.yml" | head -n 1)
 
           if [ -z "$PLUGIN" ]; then
-            echo "plugin.yml não encontrado!"
+            echo "ERRO: plugin.yml não encontrado!"
             exit 1
           fi
 
@@ -79,7 +113,7 @@ jobs:
         run: |
           jar cf VoltEventos.jar -C build/classes .
 
-      - name: Disponibilizar JAR
+      - name: Publicar JAR
         uses: actions/upload-artifact@v4
         with:
           name: VoltEventos-JAR
