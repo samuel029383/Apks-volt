@@ -1,5 +1,5 @@
 
-name: Build VoltEventos JAR
+name: Build VoltEventos
 
 on:
   workflow_dispatch:
@@ -30,41 +30,53 @@ jobs:
           ZIP=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
 
           if [ -z "$ZIP" ]; then
-            echo "ERRO: Nenhum ZIP encontrado."
+            echo "Nenhum ZIP encontrado!"
             exit 1
           fi
 
           mkdir -p extracted
           unzip -o "$ZIP" -d extracted
 
-      - name: Compilar arquivos Java
+      - name: Baixar Paper API 1.21.11
+        run: |
+          mkdir -p libs
+
+          curl -fL \
+            "https://repo.aikar.co/nexus/content/groups/aikar/io/papermc/paper/paper-api/1.21.11-R0.1-SNAPSHOT/paper-api-1.21.11-R0.1-20251209.165129-1.jar" \
+            -o libs/paper-api.jar
+
+      - name: Compilar Java
         run: |
           mkdir -p build/classes
 
           find extracted -type f -name "*.java" > sources.txt
 
           if [ ! -s sources.txt ]; then
-            echo "ERRO: Nenhum arquivo .java encontrado dentro do ZIP."
+            echo "Nenhum arquivo Java encontrado!"
             exit 1
           fi
 
-          javac -encoding UTF-8 \
+          javac \
+            -encoding UTF-8 \
             -source 21 \
             -target 21 \
+            -cp "libs/paper-api.jar" \
             -d build/classes \
             @sources.txt
 
-      - name: Criar JAR
+      - name: Adicionar plugin.yml
         run: |
           PLUGIN=$(find extracted -type f -name "plugin.yml" | head -n 1)
 
           if [ -z "$PLUGIN" ]; then
-            echo "ERRO: plugin.yml não encontrado."
+            echo "plugin.yml não encontrado!"
             exit 1
           fi
 
           cp "$PLUGIN" build/classes/plugin.yml
 
+      - name: Gerar JAR
+        run: |
           jar cf VoltEventos.jar -C build/classes .
 
       - name: Disponibilizar JAR
