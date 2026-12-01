@@ -1,24 +1,42 @@
-name: Build VoltEventos
 
-on: [push, workflow_dispatch]
+name: Publicar ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "**.zip"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  publicar:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Baixar repositório
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Encontrar ZIP
+        id: zip
+        run: |
+          ZIP=$(find . -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "Nenhum arquivo ZIP encontrado no repositório."
+            exit 1
+          fi
+
+          echo "Arquivo encontrado: $ZIP"
+          echo "arquivo=$ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar ZIP
+        uses: actions/upload-artifact@v4
         with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-
-      - name: Build
-        run: mvn -B clean package
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: VoltEventos-2.0.0
-          path: target/VoltEventos-2.0.0.jar
+          name: VoltEventos
+          path: ${{ steps.zip.outputs.arquivo }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
