@@ -3,7 +3,6 @@ name: Compilar APK
 on:
   push:
     branches: [main, master]
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -24,10 +23,18 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Descompactar o projeto
+        run: |
+          mkdir -p projeto
+          unzip -q XGravacao.zip -d projeto
+          DIR=$(dirname "$(find projeto -name settings.gradle.kts | head -n 1)")
+          echo "PROJETO_DIR=$DIR" >> "$GITHUB_ENV"
+
       - name: Compilar
+        working-directory: ${{ env.PROJETO_DIR }}
         run: gradle assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: X-Gravacao-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJETO_DIR }}/app/build/outputs/apk/debug/*.apk
